@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>La Scapula en 3D — l'omoplate expliquée</title>
+<link rel="stylesheet" href="styles.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🦴</text></svg>">
+<script type="importmap">
+{
+  "imports": {
+    "three": "./vendor/three/build/three.module.js",
+    "three/addons/": "./vendor/three/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+
+<div id="loader">
+  <div class="spinner"></div>
+  <p>Chargement du modèle 3D…</p>
+</div>
+
+<header id="topbar">
+  <div class="brand">
+    <span class="logo" aria-hidden="true">🦴</span>
+    <div class="titles">
+      <h1>La Scapula</h1>
+      <p>L'omoplate expliquée en 3D</p>
+    </div>
+  </div>
+
+  <nav id="modes" role="tablist" aria-label="Modes d'affichage">
+    <button class="mode-btn" data-mode="os" title="Os naturel, sans couleurs">Os naturel</button>
+    <button class="mode-btn active" data-mode="muscles" title="Origines et insertions musculaires">Muscles</button>
+    <button class="mode-btn" data-mode="articulations" title="Tête de l'humérus, clavicle, côtes">Articulations</button>
+  </nav>
+
+  <nav id="views" aria-label="Vues rapides">
+    <button class="view-btn" data-view="posterior" title="Vue de dos">Dos</button>
+    <button class="view-btn" data-view="anterior" title="Vue de face">Face</button>
+    <button class="view-btn" data-view="lateral" title="Vue latérale (côté de l'épaule)">Profil</button>
+    <button class="view-btn" data-view="superior" title="Vue du dessus">Dessus</button>
+    <button class="view-btn" data-view="reset" title="Vue d'ensemble">⟲</button>
+  </nav>
+
+  <div id="toggles">
+    <button class="toggle-btn active" id="btn-labels" title="Afficher/masquer les étiquettes (L)">Étiquettes</button>
+    <button class="toggle-btn" id="btn-rotate" title="Rotation automatique (R)">Rotation</button>
+  </div>
+</header>
+
+<aside id="sidebar">
+  <h2>Structures</h2>
+  <ul id="struct-list"><!-- rempli par main.js --></ul>
+
+  <div id="facts">
+    <h3>💡 Le savais-tu ?</h3>
+    <p id="fact-text">L'omoplate pèse seulement 60 à 80 g : le poids d'un petit smartphone !</p>
+    <button id="fact-next">Fait suivant →</button>
+  </div>
+</aside>
+
+<main id="viewport">
+  <canvas id="canvas"></canvas>
+  <div id="legend" class="panel">
+    <h4>Couleurs du modèle</h4>
+    <div class="leg-row"><span class="dot" style="background:#dc3322"></span><b>Rouge</b> — Origine du muscle (l'os est le point de départ)</div>
+    <div class="leg-row"><span class="dot" style="background:#1a56d1"></span><b>Bleu</b> — Insertion du muscle (le muscle vient s'y fixer)</div>
+    <div class="leg-row"><span class="dot" style="background:#b3e6ee"></span><b>Turquoise</b> — Cartilage : surface articulaire, lisse et glissante</div>
+    <div class="leg-row"><span class="dot" style="background:#eee2c8"></span><b>Ivoire</b> — Os nu</div>
+  </div>
+  <div id="hint">👆 Clique sur une structure du modèle ou de la liste pour en savoir plus</div>
+  <div id="labels-container"></div>
+</main>
+
+<aside id="infocard" class="hidden">
+  <button id="info-close" aria-label="Fermer">✕</button>
+  <div id="info-badge" class="badge">Os</div>
+  <h2 id="info-title">—</h2>
+  <p id="info-resume" class="resume"></p>
+  <p id="info-detail" class="detail"></p>
+  <div id="info-fait" class="fait"><span>🧠</span><p></p></div>
+  <button id="info-focus" class="focus-btn">🎥 Voir de plus près</button>
+</aside>
+
+<script type="module" src="main.js"></script>
+</body>
+</html>

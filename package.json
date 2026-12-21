@@ -1,0 +1,23 @@
+{
+  "name": "kerrys-pocket",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/arthurfritz46-afk/kerrys-pocket.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/arthurfritz46-afk/kerrys-pocket/issues"
+  },
+  "homepage": "https://github.com/arthurfritz46-afk/kerrys-pocket#readme",
+  "dependencies": {
+    "three": "^0.170.0"
+  }
+}
