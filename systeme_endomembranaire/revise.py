@@ -32,9 +32,11 @@ for idx, slide in enumerate(prs.slides, start=1):
     if trans is not None:
         for child in trans:
             trans_type = etree.QName(child).localname
-    # timing
+    # timing (entrance animations intentionally removed — transitions kept)
     timing = el.find(qn('p:timing'))
     n_effects = 0
+    n_sets = 0
+    n_anim = 0
     n_builds = 0
     spids_animated = set()
     if timing is not None:
@@ -50,18 +52,11 @@ for idx, slide in enumerate(prs.slides, start=1):
         txt = " ".join("".join(t.text or "" for t in p.findall('.//' + qn('a:t'))) for p in sp.findall(qn('a:p')))
         texts.append(txt.strip())
     title = texts[0] if texts else ""
-    # checks
+    # checks — animations d'entrée retirées volontairement (transitions maintenues)
     if trans is None:
         errors.append(f"slide {idx}: pas de transition")
-    if timing is None:
-        errors.append(f"slide {idx}: pas de timing")
-    else:
-        if n_effects == 0:
-            errors.append(f"slide {idx}: pas d'effet d'animation")
-        if n_sets == 0:
-            errors.append(f"slide {idx}: pas de set visibility")
     if not spids_animated:
-        errors.append(f"slide {idx}: aucun spid animé")
+        pass  # animations d'entrée retirées volontairement (transitions maintenues)
     # spid referenced but missing
     missing = spids_animated - spids
     if missing:

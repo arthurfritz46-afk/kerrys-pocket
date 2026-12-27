@@ -282,11 +282,13 @@ def make_effect(spid, kind, dur_ms, delay_ms, nid, first=False):
 
 def add_slide_animations(slide, plan, para_builds=None):
     """
-    plan: list of (spid, kind, dur_ms, delay_ms)
-    para_builds: dict spid -> number of paragraphs (bullets) animated separately
+    Inject only the slide transition (fade).
+    Entrance animations on elements were removed: they hide shapes until the
+    animation sequence fires, which caused blank slides on F5 in some
+    PowerPoint environments. Transitions never hide content, so the slide
+    always displays fully.
     """
     slide_el = slide._element
-    nid = anim_ids()
 
     # transition (fade, slow)
     trans = el('transition', {'spd': 'slow'})
@@ -297,52 +299,6 @@ def add_slide_animations(slide, plan, para_builds=None):
         clr.addnext(trans)
     else:
         slide_el.append(trans)
-
-    # timing tree
-    timing = el('timing')
-    tnLst = el('tnLst')
-    root = el('par')
-    root_ctn = el('cTn', {'id': str(nid()), 'dur': 'indefinite',
-                          'restart': 'never', 'nodeType': 'tmRoot'})
-    root.append(root_ctn)
-    root_ch = el('childTnLst'); root_ctn.append(root_ch)
-    tnLst.append(root)
-
-    seq = el('seq', {'concurrent': '1', 'nextAc': 'seek'})
-    root_ch.append(seq)
-    seq_ctn = el('cTn', {'id': str(nid()), 'dur': 'indefinite', 'nodeType': 'mainSeq'})
-    seq.append(seq_ctn)
-    seq_ch = el('childTnLst'); seq_ctn.append(seq_ch)
-    # previous condition (PowerPoint standard)
-    prev_cl = el('prevCondLst')
-    cond_prev = el('cond', {'evt': 'onPrev', 'delay': '0'})
-    tgt_prev = el('tgtEl'); sld_tgt_prev = el('sldTgt'); tgt_prev.append(sld_tgt_prev)
-    cond_prev.append(tgt_prev); prev_cl.append(cond_prev)
-    seq.append(prev_cl)
-    # advance condition (click anywhere) — same as PowerPoint export
-    next_cl = el('nextCondLst')
-    cond_next = el('cond', {'evt': 'onClick', 'delay': '0'})
-    tgt_next = el('tgtEl'); sld_tgt = el('sldTgt'); tgt_next.append(sld_tgt)
-    cond_next.append(tgt_next); next_cl.append(cond_next)
-    seq.append(next_cl)
-
-    # one auto-start group per planned effect
-    for i, (spid, kind, dur, delay) in enumerate(plan):
-        g = make_effect(spid, kind, dur, delay, nid, first=(i == 0))
-        seq_ch.append(g)
-
-    timing.append(tnLst)
-
-    # build list for paragraph-level animations
-    if para_builds:
-        bldLst = el('bldLst')
-        for spid, n in para_builds.items():
-            for _ in range(n):
-                bp = el('bldP', {'spid': str(spid), 'grpId': '0'})
-                bldLst.append(bp)
-        timing.append(bldLst)
-
-    trans.addnext(timing)
 
 # ---------------------------------------------------------------- content
 prs = Presentation()
