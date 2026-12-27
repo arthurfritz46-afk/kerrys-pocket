@@ -48,6 +48,28 @@ def blur_bg(name, radius=40, brightness=0.75, contrast=1.08):
     im.save(dst, quality=88)
     return dst
 
+def card_img(name, w_in, h_in):
+    """Crop-cover an image to the exact aspect of a slide frame."""
+    src = os.path.join(IMG, name)
+    dst = os.path.join(IMG, "card", name)
+    os.makedirs(os.path.dirname(dst), exist_ok=True)
+    if os.path.exists(dst):
+        return dst
+    im = Image.open(src).convert("RGB")
+    target = w_in / h_in
+    if im.width / im.height > target:
+        nw = int(im.height * target)
+        x = (im.width - nw) // 2
+        im = im.crop((x, 0, x + nw, im.height))
+    else:
+        nh = int(im.width / target)
+        y = (im.height - nh) // 2
+        im = im.crop((0, y, im.width, y + nh))
+    px_w, px_h = int(w_in * 170), int(h_in * 170)
+    im = im.resize((px_w, px_h), Image.LANCZOS)
+    im.save(dst, quality=90)
+    return dst
+
 def set_alpha(color_element, alpha_pct):
     """Attach an <a:alpha> to an srgbClr element (alpha_pct 0..100)."""
     srgb = color_element
@@ -192,7 +214,7 @@ def anim_ids():
         return c[0]
     return nid
 
-def make_effect(spid, kind, dur_ms, delay_ms, nid):
+def make_effect(spid, kind, dur_ms, delay_ms, nid, first=False):
     """One entrance effect group (auto-chained via nodeType)."""
     # outer grouping par
     grp = el('par')
@@ -206,7 +228,7 @@ def make_effect(spid, kind, dur_ms, delay_ms, nid):
     # effect par
     eff = el('par')
     ectn = el('cTn', {'id': str(nid()), 'fill': 'hold', 'grpId': '0',
-                      'nodeType': 'afterEffect'})
+                      'nodeType': 'withEffect' if first else 'afterEffect'})
     if kind == 'fly':
         ectn.set('presetID', '2'); ectn.set('presetClass', 'entr'); ectn.set('presetSubtype', '0')
     else:
@@ -291,6 +313,12 @@ def add_slide_animations(slide, plan, para_builds=None):
     seq_ctn = el('cTn', {'id': str(nid()), 'dur': 'indefinite', 'nodeType': 'mainSeq'})
     seq.append(seq_ctn)
     seq_ch = el('childTnLst'); seq_ctn.append(seq_ch)
+    # previous condition (PowerPoint standard)
+    prev_cl = el('prevCondLst')
+    cond_prev = el('cond', {'evt': 'onPrev', 'delay': '0'})
+    tgt_prev = el('tgtEl'); sld_tgt_prev = el('sldTgt'); tgt_prev.append(sld_tgt_prev)
+    cond_prev.append(tgt_prev); prev_cl.append(cond_prev)
+    seq.append(prev_cl)
     # advance condition (click anywhere) — same as PowerPoint export
     next_cl = el('nextCondLst')
     cond_next = el('cond', {'evt': 'onClick', 'delay': '0'})
@@ -299,8 +327,8 @@ def add_slide_animations(slide, plan, para_builds=None):
     seq.append(next_cl)
 
     # one auto-start group per planned effect
-    for (spid, kind, dur, delay) in plan:
-        g = make_effect(spid, kind, dur, delay, nid)
+    for i, (spid, kind, dur, delay) in enumerate(plan):
+        g = make_effect(spid, kind, dur, delay, nid, first=(i == 0))
         seq_ch.append(g)
 
     timing.append(tnLst)
@@ -386,7 +414,6 @@ pill3 = pill(s, Inches(8.25), Inches(5.55), Inches(2.75), Inches(0.52),
 f1, f2 = footer(s, 0, dark=True)
 
 add_slide_animations(s, [
-    (bg1, 'fade', 400, 0),
     (chip.shape_id, 'fly', 700, 150),
     (title_shp.shape_id, 'fly', 800, 300),
     (div.shape_id, 'fade', 500, 700),
@@ -507,17 +534,26 @@ SLIDES = [
  ]),
 ]
 
+# demonstrative topic image per content slide
+IMG_MAP = {
+    "01": "network_bg.jpg", "02": "network_bg.jpg", "03": "re_smooth_bg.jpg",
+    "04": "re_rough_bg.jpg", "05": "re_smooth_bg.jpg", "06": "protein_bg.jpg",
+    "07": "golgi_bg.jpg", "08": "golgi_bg.jpg", "09": "vesicle_bg.jpg",
+    "10": "lysosome_bg.jpg", "11": "lysosome_bg.jpg", "12": "autophagy_bg.jpg",
+    "13": "autophagy_bg.jpg", "14": "title_bg.jpg", "15": "disease_bg.jpg",
+}
+
 for idx, (num, title, bgkey, bullets) in enumerate(SLIDES, start=1):
     s = prs.slides.add_slide(BLANK)
-    bg = add_bg(s, bgkey)
+    bg = add_bg(s, bgkey)  # background stays always visible (never blank)
 
-    # liquid-glass header bar
-    header = glass_card(s, Inches(0.55), Inches(0.42), Inches(12.23), Inches(1.55),
+    # liquid-glass header bar (static)
+    header = glass_card(s, Inches(0.55), Inches(0.4), Inches(12.23), Inches(1.4),
                         fill_pct=32, line_pct=55, radius=0.09, shadow=True)
 
-    # number chip inside header
-    chip = s.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, Inches(0.78), Inches(0.58),
-                              Inches(1.05), Inches(1.02))
+    # number chip inside header (animated)
+    chip = s.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, Inches(0.78), Inches(0.52),
+                              Inches(1.0), Inches(0.96))
     chip.adjustments[0] = 0.2
     chip.fill.solid(); chip.fill.fore_color.rgb = ACCENT
     no_line(chip); chip.shadow.inherit = False
@@ -528,46 +564,52 @@ for idx, (num, title, bgkey, bullets) in enumerate(SLIDES, start=1):
     tfc.vertical_anchor = MSO_ANCHOR.MIDDLE
     pc = tfc.paragraphs[0]; pc.alignment = PP_ALIGN.CENTER
     rc = pc.add_run(); rc.text = num
-    rc.font.name = FONT; rc.font.size = Pt(26); rc.font.bold = True
+    rc.font.name = FONT; rc.font.size = Pt(24); rc.font.bold = True
     rc.font.color.rgb = WHITE
 
-    # title inside header
-    tb, tf = textbox(s, Inches(2.05), Inches(0.58), Inches(10.35), Inches(1.02),
+    # title inside header (animated)
+    tb, tf = textbox(s, Inches(2.05), Inches(0.52), Inches(10.35), Inches(0.96),
                      anchor=MSO_ANCHOR.MIDDLE)
     p = tf.paragraphs[0]
     r = p.add_run(); r.text = title
-    r.font.name = FONT; r.font.size = Pt(24); r.font.bold = True
+    r.font.name = FONT; r.font.size = Pt(23); r.font.bold = True
     r.font.color.rgb = NAVY
     title_shp = tb
 
-    # accent underline inside header
-    under = s.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, Inches(2.08), Inches(1.52),
+    # accent underline inside header (animated)
+    under = s.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, Inches(2.08), Inches(1.42),
                                Inches(2.4), Inches(0.055))
     under.adjustments[0] = 0.5
     under.fill.solid(); under.fill.fore_color.rgb = ACCENT
     no_line(under); under.shadow.inherit = False
 
-    # glass body card
-    card = glass_card(s, Inches(0.55), Inches(2.15), Inches(12.23), Inches(4.6),
-                      fill_pct=32, line_pct=50, radius=0.045, shadow=True)
+    # text card (static — always visible)
+    tcard = glass_card(s, Inches(0.55), Inches(1.95), Inches(7.6), Inches(4.8),
+                       fill_pct=32, line_pct=50, radius=0.045, shadow=True)
 
-    # bullets
-    tbb, tfb = textbox(s, Inches(1.0), Inches(2.5), Inches(11.35), Inches(4.05))
+    # demonstrative topic image card (static) + image (animated)
+    icard = glass_card(s, Inches(8.35), Inches(1.95), Inches(4.43), Inches(4.8),
+                       fill_pct=22, line_pct=55, radius=0.045, shadow=True)
+    img_name = IMG_MAP[num]
+    ipath = card_img(img_name, 4.03, 4.4)
+    pic = s.shapes.add_picture(ipath, Inches(8.55), Inches(2.15),
+                               width=Inches(4.03), height=Inches(4.4))
+
+    # bullets (animated, per paragraph)
+    tbb, tfb = textbox(s, Inches(0.95), Inches(2.28), Inches(7.2), Inches(4.35))
     for i, (lead, body, sub) in enumerate(bullets):
-        add_para(tfb, lead, body, size=14.5, first=(i == 0), sub=sub,
-                 space_after=11)
+        add_para(tfb, lead, body, size=13, first=(i == 0), sub=sub,
+                 space_after=9)
     bullets_shp = tbb
 
     fl, fr = footer(s, idx)
 
     plan = [
-        (bg, 'fade', 400, 0),
-        (header.shape_id, 'fly', 800, 100),
-        (chip.shape_id, 'fly', 700, 220),
-        (title_shp.shape_id, 'fly', 800, 320),
-        (under.shape_id, 'fade', 450, 900),
-        (card.shape_id, 'fly', 800, 420),
-        (bullets_shp.shape_id, 'fade', 450, 620),
+        (chip.shape_id, 'fly', 700, 150),
+        (title_shp.shape_id, 'fly', 800, 300),
+        (under.shape_id, 'fade', 450, 650),
+        (pic.shape_id, 'fade', 500, 500),
+        (bullets_shp.shape_id, 'fade', 450, 700),
         (fl, 'fade', 400, 1500),
         (fr, 'fade', 400, 1600),
     ]
@@ -586,9 +628,14 @@ r = p.add_run(); r.text = "Un système intégré : fabriquer, trier, transporter
 r.font.name = FONT; r.font.size = Pt(30); r.font.bold = True; r.font.color.rgb = WHITE
 title_shp = tb
 
-card = glass_card(s, Inches(1.55), Inches(2.5), Inches(10.23), Inches(3.7),
+card = glass_card(s, Inches(0.55), Inches(2.55), Inches(7.6), Inches(3.75),
                   fill_pct=32)
-tbb, tfb = textbox(s, Inches(2.0), Inches(2.8), Inches(9.35), Inches(3.2))
+icard = glass_card(s, Inches(8.35), Inches(2.55), Inches(4.43), Inches(3.75),
+                   fill_pct=22, line_pct=55, radius=0.045, shadow=True)
+ipath = card_img("network_bg.jpg", 4.03, 3.45)
+pic = s.shapes.add_picture(ipath, Inches(8.55), Inches(2.7),
+                           width=Inches(4.03), height=Inches(3.45))
+tbb, tfb = textbox(s, Inches(0.95), Inches(2.85), Inches(7.2), Inches(3.3))
 concl = [
     ("Fabrication : ", "le réticulum endoplasmique fabrique les protéines et les lipides."),
     ("Finition et tri : ", "l'appareil de Golgi termine et distribue les produits ; les vésicules transportent."),
@@ -596,18 +643,17 @@ concl = [
     ("La clinique : ", "derrière chaque maladie, une protéine mal fabriquée, mal adressée ou mal digérée — repérer à quelle étape du trajet le système a failli."),
 ]
 for i, (lead, body) in enumerate(concl):
-    add_para(tfb, lead, body, size=14.5, first=(i == 0), space_after=10)
+    add_para(tfb, lead, body, size=13.5, first=(i == 0), space_after=10)
 bullets_shp = tbb
 
-thanks = pill(s, Inches(4.82), Inches(6.45), Inches(3.7), Inches(0.5),
+thanks = pill(s, Inches(4.82), Inches(6.5), Inches(3.7), Inches(0.45),
               "Merci de votre attention — Questions ?", 15)
 fl, fr = footer(s, len(SLIDES) + 1, dark=True)
 
 add_slide_animations(s, [
-    (bg, 'fade', 400, 0),
     (chip.shape_id, 'fly', 700, 150),
     (title_shp.shape_id, 'fly', 800, 300),
-    (card.shape_id, 'fly', 800, 500),
+    (pic.shape_id, 'fade', 500, 500),
     (bullets_shp.shape_id, 'fade', 450, 700),
     (thanks.shape_id, 'fly', 700, 1600),
     (fl, 'fade', 400, 1800),
