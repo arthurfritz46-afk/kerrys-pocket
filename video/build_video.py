@@ -24,7 +24,7 @@ ROOT = os.path.dirname(os.path.abspath(__file__))
 IMG = os.path.join(ROOT, "images")
 AUD = os.path.join(ROOT, "audio")
 WORK = os.path.join(ROOT, "work")
-OUT = os.path.join(ROOT, "out")
+OUT = ROOT  # fichier final à la racine de video/ (chemin simple, persisté)
 os.makedirs(WORK, exist_ok=True)
 os.makedirs(OUT, exist_ok=True)
 

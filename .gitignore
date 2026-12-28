@@ -4,4 +4,3 @@ __pycache__/
 
 # rendu vidéo (fichiers lourds, régénérables)
 video/work/
-video/out/
