@@ -1,3 +1,7 @@
 .venv/
 __pycache__/
 *.pyc
+
+# rendu vidéo (fichiers lourds, régénérables)
+video/work/
+video/out/
