@@ -492,7 +492,7 @@ SLIDES = [
 
 # demonstrative topic image per content slide
 IMG_MAP = {
-    "01": "network_bg.jpg", "02": "network_bg.jpg", "03": "re_smooth_bg.jpg",
+    "01": "network_bg.jpg", "02": "components_diagram.png", "03": "re_smooth_bg.jpg",
     "04": "re_rough_bg.jpg", "05": "re_smooth_bg.jpg", "06": "protein_bg.jpg",
     "07": "golgi_bg.jpg", "08": "golgi_bg.jpg", "09": "vesicle_bg.jpg",
     "10": "lysosome_bg.jpg", "11": "lysosome_bg.jpg", "12": "autophagy_bg.jpg",
