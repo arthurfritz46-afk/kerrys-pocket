@@ -1,105 +1,167 @@
 #!/usr/bin/env python3
-"""Labeled diagram of the endomembrane system: each element is simply NAMED.
-No descriptive text, no pathway arrows — only names of the compartments.
+"""Reconstruct the endomembrane diagram in the hand-drawn style of the reference:
+cream background, organic blobs, dark green-gray strokes, beige-green fills.
+Only element NAMES as labels (no descriptive text).
 """
-import os
+import os, math, random
 from PIL import Image, ImageDraw, ImageFont
 
+random.seed(2026)
 BASE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(BASE, "img", "components_diagram.png")
 
 W, H = 685, 748
-def f(sz, bold=False):
-    dejavu = "DejaVuSans-Bold.ttf" if bold else "DejaVuSans.ttf"
-    return ImageFont.truetype(f"/usr/share/fonts/truetype/dejavu/{dejavu}", sz)
+def font(sz, bold=False):
+    name = "DejaVuSans-Bold.ttf" if bold else "DejaVuSans.ttf"
+    return ImageFont.truetype(f"/usr/share/fonts/truetype/dejavu/{name}", sz)
 
-BG    = (11, 26, 51)
-WHITE = (242, 247, 252)
-CYAN  = (0, 200, 235)
-VIOLET= (150, 130, 235)
-MAGENTA= (210, 90, 160)
-BLUE  = (90, 140, 215)
-DEEP  = (27, 58, 107)
+# ---- palette du style référence ----
+BG    = (247, 239, 228)   # crème
+STROKE= (108, 130, 114)   # vert-gris foncé (trait)
+FILL  = (174, 182, 169)   # beige vert-gris (remplissage)
+FILL2 = (188, 196, 184)   # variante plus claire
+DARK  = (90, 110, 96)     # texte
 
 im = Image.new("RGB", (W, H), BG)
 d = ImageDraw.Draw(im, "RGBA")
 
-def glow(cx, cy, r, color, alpha):
-    for i in range(r, 0, -6):
-        a = int(alpha * (1 - i / r) ** 2)
-        d.ellipse([cx - i, cy - i, cx + i, cy + i], fill=(*color, a))
+def wobbly_ellipse(cx, cy, rx, ry, amp=2.0, pts=72, seed=None):
+    """Organic hand-drawn ellipse: radius jittered with sines."""
+    s = random.Random(seed) if seed is not None else random
+    pts_out = []
+    for i in range(pts):
+        t = 2 * math.pi * i / pts
+        jx = 1 + 0.035 * math.sin(t * 3 + (seed or 0)) + s.uniform(-0.02, 0.02)
+        jy = 1 + 0.035 * math.sin(t * 2.5 + (seed or 0) + 1.7) + s.uniform(-0.02, 0.02)
+        pts_out.append((cx + rx * jx * math.cos(t), cy + ry * jy * math.sin(t)))
+    return pts_out
 
-def label(x, y, s, font, color, align="left"):
-    w = d.textlength(s, font=font)
+def stroke_poly(pts, color, width=3):
+    w = max(1, int(round(width)))
+    d.line(pts, fill=color, width=w, joint="curve")
+    # petit pinceau trembloté pour le look manuscrit
+    for (x, y) in pts[::6]:
+        d.ellipse([x - w/2, y - w/2, x + w/2, y + w/2], fill=color)
+
+def fill_poly(pts, color, alpha=220):
+    d.polygon(pts, fill=(*color, alpha), outline=None)
+
+def wobbly_rounded_rect(x0, y0, x1, y1, r, amp=2.0, seed=None):
+    """Organic rounded rectangle as a polygon."""
+    s = random.Random(seed)
+    pts = []
+    def arc(cx, cy, a0, a1, rr):
+        steps = int((a1 - a0) / 0.12)
+        for i in range(steps + 1):
+            t = a0 + (a1 - a0) * i / max(steps, 1)
+            j = 1 + s.uniform(-0.03, 0.03)
+            pts.append((cx + rr * j * math.cos(t), cy + rr * j * math.sin(t)))
+    # top edge left->right
+    pts.append((x0 + r, y0))
+    arc(x1 - r, y0 + r, -math.pi/2, 0, r)
+    pts.append((x1, y0 + r + 1))
+    pts.append((x1, y1 - r))
+    arc(x1 - r, y1 - r, 0, math.pi/2, r)
+    pts.append((x1 - r - 1, y1))
+    pts.append((x0 + r + 1, y1))
+    arc(x0 + r, y1 - r, math.pi/2, math.pi, r)
+    pts.append((x0, y1 - r - 1))
+    pts.append((x0, y0 + r))
+    arc(x0 + r, y0 + r, math.pi, 3*math.pi/2, r)
+    pts.append((x0 + r + 1, y0))
+    return pts
+
+def label(x, y, s, sz=13, color=DARK, bold=True, rot=0, align="left"):
+    f = font(sz, bold)
+    w = d.textlength(s, font=f)
+    # léger tremblement du texte manuscrit
+    jx, jy = random.uniform(-1, 1), random.uniform(-1, 1)
     xx = x if align == "left" else x - w
-    # subtle pill background
-    pad = 6
-    d.rounded_rectangle([xx - pad, y - pad, xx + w + pad, y + font.size + pad],
-                        radius=8, fill=(10, 22, 44), outline=color, width=1)
-    d.text((xx, y), s, font=font, fill=color)
+    txt = Image.new("RGBA", (int(w) + 14, sz + 10), (0, 0, 0, 0))
+    td = ImageDraw.Draw(txt)
+    td.text((6 + jx, 4 + jy), s, font=f, fill=(*color, 255))
+    if rot:
+        txt = txt.rotate(rot, resample=Image.BICUBIC, expand=True)
+    im.paste(txt, (int(xx) - 3, int(y) - 3), txt)
 
-# background glows (atmosphere only)
-glow(110, 150, 120, CYAN, 38)
-glow(430, 200, 130, VIOLET, 40)
-glow(470, 510, 120, MAGENTA, 34)
-glow(560, 260, 110, BLUE, 32)
+def hand_line(p1, p2, color, width=2.5, seed=None):
+    """Jittered hand-drawn line (two passes for a slightly imperfect look)."""
+    s = random.Random(seed)
+    x1, y1 = p1; x2, y2 = p2
+    n = 24
+    pts = []
+    for i in range(n + 1):
+        t = i / n
+        jx = s.uniform(-1.2, 1.2)
+        jy = s.uniform(-1.2, 1.2)
+        pts.append((x1 + (x2 - x1) * t + jx, y1 + (y2 - y1) * t + jy))
+    stroke_poly(pts, color, width)
 
-# small title
-t = "SYSTÈME ENDOMEMBRANAIRE"
-d.text(((W - d.textlength(t, font=f(13, True))) / 2, 12), t,
-       font=f(13, True), fill=(159, 216, 245))
+# ---------- texture papier subtile ----------
+for _ in range(2600):
+    x, y = random.randint(0, W - 1), random.randint(0, H - 1)
+    v = random.randint(235, 252)
+    d.point((x, y), fill=(v, v - 6, v - 12))
 
-# ---------- Nucleus (enveloppe nucléaire) ----------
-nx, ny, nr = 95, 140, 44
-d.ellipse([nx - nr, ny - nr, nx + nr, ny + nr], fill=DEEP, outline=BLUE, width=3)
-d.ellipse([nx - nr + 5, ny - nr + 5, nx + nr - 5, ny + nr - 5], outline=BLUE, width=1)
-for (dx, dy) in [(-16,-12),(10,-18),(18,6),(-10,14),(-20,6),(10,18)]:
-    d.ellipse([nx+dx-2, ny+dy-2, nx+dx+2, ny+dy+2], fill=(127,179,232))
-label(nx + nr + 8, ny - 14, "ENVELLOPPE NUCLEAIRE", f(11, True), CYAN)
+# ---------- titre manuscrit ----------
+label(W // 2, 10, "SYSTÈME ENDOMEMBRANAIRE", 15, color=STROKE, align="center")
+
+# ---------- enveloppe nucléaire (noyau) ----------
+nucl = wobbly_ellipse(98, 140, 46, 44, seed=3)
+fill_poly(nucl, FILL2)
+stroke_poly(nucl, STROKE, 3)
+inner = wobbly_ellipse(98, 140, 34, 32, seed=4)
+stroke_poly(inner, STROKE, 1.5)
+label(98 + 62, 118, "ENVELOPPE NUCLEAIRE", 11, color=DARK, rot=random.uniform(-1.5, 1.5))
 
 # ---------- RER ----------
-er_x0, er_x1 = 160, 410
-for yy in [88, 110, 132]:
-    d.rounded_rectangle([er_x0, yy, er_x1, yy + 16], radius=8,
-                        fill=(35, 78, 130), outline=CYAN, width=2)
-    for rx in range(er_x0 + 12, er_x1 - 8, 26):
-        d.ellipse([rx, yy - 5, rx + 5, yy], fill=(255, 210, 122))
-label(er_x0, 60, "RER", f(13, True), CYAN)
+erx0, erx1 = 175, 405
+for yy, seed in [(90, 11), (112, 12), (134, 13)]:
+    rr = wobbly_rounded_rect(erx0, yy, erx1, yy + 17, 9, seed=seed)
+    fill_poly(rr, FILL)
+    stroke_poly(rr, STROKE, 2.5)
+    # ribosomes (petits points)
+    for rx in range(erx0 + 16, erx1 - 8, 26):
+        d.ellipse([rx, yy - 4, rx + 5, yy + 1], fill=STROKE)
+label(erx0, 62, "RER", 14, color=DARK, rot=random.uniform(-1.5, 1.5))
 
 # ---------- REL ----------
-for yy in [186, 208, 230]:
-    d.rounded_rectangle([er_x0, yy, er_x1, yy + 12], radius=6,
-                        fill=(46, 111, 168), outline=CYAN, width=2)
-label(er_x0, 254, "REL", f(13, True), CYAN)
+for yy, seed in [(186, 21), (208, 22), (230, 23)]:
+    rr = wobbly_rounded_rect(erx0, yy, erx1, yy + 13, 7, seed=seed)
+    fill_poly(rr, FILL)
+    stroke_poly(rr, STROKE, 2.5)
+label(erx0, 256, "REL", 14, color=DARK, rot=random.uniform(-1.5, 1.5))
 
-# ---------- Golgi ----------
-gx, gy = 418, 120
-for i, bw in enumerate([22, 20, 22, 20, 22]):
-    col = VIOLET if i < 2 else (108, 90, 200) if i < 4 else CYAN
-    d.rounded_rectangle([gx + i * 6, gy + i * 14, gx + i * 6 + bw, gy + i * 14 + 11],
-                        radius=5, fill=col, outline=(200, 180, 255), width=1)
-label(gx - 6, gy + 96, "APPAREIL DE GOLGI", f(11, True), VIOLET)
+# ---------- appareil de Golgi ----------
+gx, gy = 415, 120
+for i, bw in enumerate([24, 22, 24, 22, 24]):
+    rr = wobbly_rounded_rect(gx + i * 7, gy + i * 14, gx + i * 7 + bw, gy + i * 14 + 12, 6, seed=30 + i)
+    fill_poly(rr, FILL)
+    stroke_poly(rr, STROKE, 2.5)
+label(gx - 10, gy + 98, "APPAREIL DE GOLGI", 11, color=DARK, rot=random.uniform(-1.5, 1.5))
 
-# ---------- vesicles / endosomes ----------
-for (vx, vy, r) in [(400, 100, 7), (424, 132, 6), (440, 110, 7), (560, 470, 8)]:
-    d.ellipse([vx - r, vy - r, vx + r, vy + r], fill=CYAN, outline=WHITE, width=1)
-label(280, 360, "VÉSICULES ET ENDOSOMES", f(11, True), BLUE)
+# ---------- vésicules et endosomes ----------
+for (vx, vy, r, sd) in [(405, 100, 8, 41), (424, 133, 7, 42), (440, 108, 8, 43), (560, 470, 9, 44)]:
+    v = wobbly_ellipse(vx, vy, r, r, seed=sd)
+    fill_poly(v, FILL)
+    stroke_poly(v, STROKE, 2)
+label(280, 358, "VÉSICULES ET ENDOSOMES", 11, color=DARK, rot=random.uniform(-1.5, 1.5))
 
 # ---------- lysosomes ----------
-for (lx, ly, lr) in [(450, 500, 20), (520, 530, 22), (585, 492, 18)]:
-    d.ellipse([lx - lr, ly - lr, lx + lr, ly + lr], fill=(90, 40, 78),
-              outline=MAGENTA, width=2)
-    d.ellipse([lx - lr + 4, ly - lr + 4, lx + lr - 4, ly + lr - 4],
-              outline=MAGENTA, width=1)
-label(420, 566, "LYSOSOMES", f(11, True), MAGENTA)
+for (lx, ly, lr, sd) in [(450, 500, 20, 51), (520, 530, 22, 52), (585, 492, 18, 53)]:
+    l = wobbly_ellipse(lx, ly, lr, lr, seed=sd)
+    fill_poly(l, FILL)
+    stroke_poly(l, STROKE, 2.5)
+label(420, 566, "LYSOSOMES", 11, color=DARK, rot=random.uniform(-1.5, 1.5))
 
-# ---------- membrane plasmique ----------
+# ---------- membrane plasmique (ligne ondulée manuscrite) ----------
 mp_x = 628
-pts = [(mp_x, 70)]
-for yy in range(70, 690, 14):
-    pts.append((mp_x + (6 if yy % 28 == 0 else -6), yy))
-d.line(pts, fill=BLUE, width=3)
-label(546, 44, "MEMBRANE PLASMIQUE", f(11, True), BLUE, align="right")
+pts = []
+for yy in range(70, 690, 12):
+    x = mp_x + 5 * math.sin(yy / 12)
+    pts.append((x, yy))
+hand_line((mp_x, 70), (mp_x + 5 * math.sin(690 / 12), 690), STROKE, 3, seed=60)
+label(548, 44, "MEMBRANE PLASMIQUE", 11, color=DARK, rot=random.uniform(-1.5, 1.5), align="right")
 
 im.save(OUT, quality=95)
 print("diagramme généré:", OUT, im.size)
